@@ -17,3 +17,4 @@ Spec or context changes this turn caused: (what changed and why)
 
 ## Turns
 - [Turn 00: framing, spec v1 and context file](turn-00.md)
+- [Turn 01: project skeleton, content, model client, validators and unit tests](turn-01.md)

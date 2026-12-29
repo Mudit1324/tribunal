@@ -44,3 +44,4 @@ The Tribunal is a web app. It runs one hearing of case TRB-JS-001 (*Was Jon Snow
 
 ## Current state
 - Turn 0 (22 Dec): repo, case assets, spec v1 and this file. No app code yet.
+- Turn 1 (23 Dec): Next.js app skeleton, content markdown files, `lib/model.ts` (Gemini SDK with retry/backoff), `lib/schemas.ts` (Zod schemas for advocates and judges), unit tests (`tests/validators.test.ts`), and audit log entry.
