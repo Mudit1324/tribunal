@@ -15,13 +15,16 @@ The Tribunal is a web app. It runs one hearing of case TRB-JS-001 (*Was Jon Snow
 4. **All model calls go through `lib/model.ts`.** Do not call the provider API anywhere else.
 5. **Secrets stay in environment variables.** Use `GEMINI_API_KEY` and `GEMINI_MODEL`. Never write a key into code, tests, logs or commits. `.env*` is git-ignored.
 6. **Model calls run on the server only.**
+7. **Two versions, one app.** Version 1 = one model for all 7 roles; Version 2 = 7 distinct models. The role-to-model maps live only in `config/models.ts`. Nothing else may name a model ID.
+8. **Every run returns a protocol and a budget** (see SPEC criteria 8 and 9).
 
 ## Stack and layout
 - Next.js (App Router), TypeScript, deployed on Vercel.
 - `content/`: charge sheet and the 7 profiles, taken from the asset pack.
 - `lib/model.ts`: model client.
 - `lib/schemas.ts`: zod schemas and validators for the advocate and judge outputs.
-- `lib/hearing.ts`: orchestration (phase 1: advocates, then phase 2: judges).
+- `config/models.ts`: role-to-model maps for version1 and version2.
+- `lib/hearing.ts`: orchestration (phase 1: advocates, then phase 2: judges); returns outputs, protocol and budget.
 - `app/`: UI and API routes.
 - `tests/`: validator and isolation tests.
 
@@ -43,5 +46,6 @@ The Tribunal is a web app. It runs one hearing of case TRB-JS-001 (*Was Jon Snow
 - `npm run build`: production build
 
 ## Current state
-- Turn 0 (22 Dec): repo, case assets, spec v1 and this file. No app code yet.
-- Turn 1 (23 Dec): Next.js app skeleton, content markdown files, `lib/model.ts` (Gemini SDK with retry/backoff), `lib/schemas.ts` (Zod schemas for advocates and judges), unit tests (`tests/validators.test.ts`), and audit log entry.
+- Turn 0 (22 Dec): repo, case assets, spec v1 and this file.
+- Turn 1 (22–28 Dec): Next.js skeleton, content/, lib/model.ts (@google/genai), lib/schemas.ts, validator tests.
+- 28 Dec: spec v2. The teacher added a required second version (7 different LLMs), and module 9 requires a protocol and budget per run.
