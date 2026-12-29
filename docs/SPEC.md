@@ -66,7 +66,7 @@ Run one hearing of TRB-JS-001 in two phases.
 - **Structured output:** request JSON from the model, matching a schema for each role. Validate it in code (for example with zod) against the criteria in section 2.
 - **Server-side only:** model calls run in API routes or server actions, never in the browser.
 - **Model assignment as data:** `config/models.ts` holds two maps from role to model ID, `version1` (all 7 roles on one model) and `version2` (7 distinct models). The hearing code reads the map. It never hard-codes a model. Model IDs must be checked against the Gemini models list before use.
-- **Version 2 assignment (initial, free tier):** advocates on Gemini 3.5 Flash Lite, Gemini 3.1 Flash Lite, Gemma 4 26B and Gemma 4 31B; judges on Gemini 3.8 Flash, Gemini 3.6 Flash and Gemini 3 Flash. **Version 1:** all 7 on Gemini 3.1 Flash Lite. These are revised by measurement (see pitfalls).
+- **Version 2 assignment (initial, free tier):** advocates on Gemini 3.5 Flash Lite, Gemini 3.1 Flash Lite, Gemini 3.8 Flash and Gemini 3.5 Flash; judges on Gemini 3.6 Flash, Gemini Helium and Gemini 4 Hydrogen. The Gemma models were dropped after repeated 503 overload. **Version 1:** all 7 on Gemini 3.1 Flash Lite. These are revised by measurement (see pitfalls).
 - **Protocol and budget:** the hearing returns both as JSON, and the UI offers them as downloads.
 - **No database.** A hearing lives in the page state.
 - **Logging:** each run writes the 7 prompts and raw outputs to the server log, so that isolation (criterion 3) can be checked.

@@ -16,25 +16,37 @@ const ROLE_TITLES: Record<Role, string> = {
   'judge-c': 'Judge C — Power and Responsibility (Arendt)',
 };
 
+interface AgentResult {
+  output: any;
+  valid: boolean;
+  errors?: string | null;
+  model: string;
+  role: Role;
+  prompt: string;
+  inputTokens: number;
+  outputTokens: number;
+}
+
 export default function Home() {
   const [version, setVersion] = useState<'version1' | 'version2'>('version1');
   const [status, setStatus] = useState<'idle' | 'running' | 'completed' | 'error'>('idle');
   const [currentStep, setCurrentStep] = useState<string>('');
-  const [advocateOutputs, setAdvocateOutputs] = useState<Record<string, any>>({});
-  const [judgeOutputs, setJudgeOutputs] = useState<Record<string, any>>({});
+  const [advocateResults, setAdvocateResults] = useState<Record<string, AgentResult>>({});
+  const [judgeResults, setJudgeResults] = useState<Record<string, AgentResult>>({});
   const [protocolCalls, setProtocolCalls] = useState<any[]>([]);
   const [userVerdict, setUserVerdict] = useState<'JUSTIFIED' | 'NOT JUSTIFIED' | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorDetails, setErrorDetails] = useState<{ role?: string; model?: string; reason: string } | null>(null);
 
   const runHearing = async () => {
     setStatus('running');
-    setErrorMessage(null);
-    setAdvocateOutputs({});
-    setJudgeOutputs({});
+    setErrorDetails(null);
+    setAdvocateResults({});
+    setJudgeResults({});
     setProtocolCalls([]);
     setUserVerdict(null);
 
     const newAdvocateOutputs: Record<string, any> = {};
+    const newAdvocateResults: Record<string, AgentResult> = {};
     const calls: any[] = [];
 
     try {
@@ -48,25 +60,35 @@ export default function Home() {
         });
         const data = await res.json();
         if (!res.ok) {
-          throw new Error(data.error || `Failed on role ${role}`);
+          const failMsg = data.error || `Failed on role ${role}`;
+          setErrorDetails({
+            role: data.role || role,
+            model: data.model,
+            reason: failMsg,
+          });
+          throw new Error(failMsg);
         }
 
-        newAdvocateOutputs[role] = data.output;
-        setAdvocateOutputs({ ...newAdvocateOutputs });
-        calls.push({
-          role,
-          model: data.model,
-          prompt: data.prompt,
+        const agentRes: AgentResult = {
           output: data.output,
           valid: data.valid,
+          errors: data.errors,
+          model: data.model,
+          role: data.role || role,
+          prompt: data.prompt,
           inputTokens: data.inputTokens,
           outputTokens: data.outputTokens,
-        });
+        };
+
+        newAdvocateOutputs[role] = data.output;
+        newAdvocateResults[role] = agentRes;
+        setAdvocateResults({ ...newAdvocateResults });
+        calls.push(agentRes);
         setProtocolCalls([...calls]);
       }
 
       // Phase 2: Judges in sequence
-      const newJudgeOutputs: Record<string, any> = {};
+      const newJudgeResults: Record<string, AgentResult> = {};
       for (const role of JUDGE_ROLES) {
         setCurrentStep(`Running Judge: ${ROLE_TITLES[role]}...`);
         const res = await fetch('/api/agent', {
@@ -76,20 +98,29 @@ export default function Home() {
         });
         const data = await res.json();
         if (!res.ok) {
-          throw new Error(data.error || `Failed on role ${role}`);
+          const failMsg = data.error || `Failed on role ${role}`;
+          setErrorDetails({
+            role: data.role || role,
+            model: data.model,
+            reason: failMsg,
+          });
+          throw new Error(failMsg);
         }
 
-        newJudgeOutputs[role] = data.output;
-        setJudgeOutputs({ ...newJudgeOutputs });
-        calls.push({
-          role,
-          model: data.model,
-          prompt: data.prompt,
+        const agentRes: AgentResult = {
           output: data.output,
           valid: data.valid,
+          errors: data.errors,
+          model: data.model,
+          role: data.role || role,
+          prompt: data.prompt,
           inputTokens: data.inputTokens,
           outputTokens: data.outputTokens,
-        });
+        };
+
+        newJudgeResults[role] = agentRes;
+        setJudgeResults({ ...newJudgeResults });
+        calls.push(agentRes);
         setProtocolCalls([...calls]);
       }
 
@@ -98,7 +129,6 @@ export default function Home() {
     } catch (err: any) {
       console.error(err);
       setStatus('error');
-      setErrorMessage(err.message || 'An error occurred during the hearing.');
     }
   };
 
@@ -117,7 +147,16 @@ export default function Home() {
       case: 'TRB-JS-001',
       version,
       timestamp: new Date().toISOString(),
-      calls: protocolCalls,
+      calls: protocolCalls.map((c) => ({
+        role: c.role,
+        model: c.model,
+        prompt: c.prompt,
+        output: c.output,
+        valid: c.valid,
+        errors: c.errors || null,
+        inputTokens: c.inputTokens,
+        outputTokens: c.outputTokens,
+      })),
     });
   };
 
@@ -188,49 +227,96 @@ export default function Home() {
           </div>
         )}
 
-        {errorMessage && (
-          <div className="bg-red-950/50 border border-red-800 p-4 rounded-lg text-red-200">
-            <p className="font-semibold">Error:</p>
-            <p>{errorMessage}</p>
+        {/* Error Display */}
+        {errorDetails && (
+          <div className="bg-rose-950/60 border border-rose-800 p-5 rounded-xl text-rose-200 space-y-2">
+            <div className="flex items-center gap-2 font-bold text-rose-300 text-base">
+              <span>Agent Call Failed</span>
+            </div>
+            {errorDetails.role && (
+              <p className="text-sm">
+                <strong>Role:</strong> <code className="bg-rose-900/60 px-2 py-0.5 rounded">{errorDetails.role}</code>
+                {errorDetails.model && (
+                  <span className="ml-3">
+                    <strong>Model:</strong> <code className="bg-rose-900/60 px-2 py-0.5 rounded">{errorDetails.model}</code>
+                  </span>
+                )}
+              </p>
+            )}
+            <p className="text-sm font-mono text-rose-300 bg-rose-900/40 p-3 rounded-lg border border-rose-800/60 break-words">
+              {errorDetails.reason}
+            </p>
           </div>
         )}
 
         {/* Phase 1: Advocates */}
-        {Object.keys(advocateOutputs).length > 0 && (
+        {Object.keys(advocateResults).length > 0 && (
           <section className="space-y-6">
             <h2 className="text-2xl font-bold text-slate-200 border-b border-slate-800 pb-2">
               Phase 1: Advocate Arguments
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {ADVOCATE_ROLES.map((role) => {
-                const out = advocateOutputs[role];
-                if (!out) return null;
+                const res = advocateResults[role];
+                if (!res) return null;
+                const out = res.output;
                 return (
-                  <div key={role} className="bg-slate-800/80 border border-slate-700/80 rounded-xl p-6 shadow-md space-y-4">
-                    <h3 className="text-lg font-bold text-amber-400">{ROLE_TITLES[role]}</h3>
-                    <p className="text-sm text-slate-300">
-                      <strong className="text-slate-100">Position:</strong> {out.position}
-                    </p>
-                    <div>
-                      <strong className="text-sm text-slate-100">Argument Points:</strong>
-                      <ol className="list-decimal list-inside text-sm text-slate-300 mt-1 space-y-1">
-                        {out.argument?.map((pt: string, idx: number) => (
-                          <li key={idx}>{pt}</li>
-                        ))}
-                      </ol>
-                    </div>
-                    {out.strongestPointAgainst && (
-                      <div className="bg-slate-900/50 p-3 rounded-lg text-xs space-y-1 text-slate-300">
-                        <div><strong>Strongest Point Against:</strong> {out.strongestPointAgainst.statement}</div>
-                        <div><strong>Answer:</strong> {out.strongestPointAgainst.answer}</div>
+                  <div key={role} className="bg-slate-800/80 border border-slate-700/80 rounded-xl p-6 shadow-md space-y-4 flex flex-col justify-between">
+                    <div className="space-y-4">
+                      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-700/50 pb-3">
+                        <div>
+                          <h3 className="text-lg font-bold text-amber-400">{ROLE_TITLES[role]}</h3>
+                          <span className="inline-block mt-1 text-xs font-mono bg-slate-900/80 border border-slate-700 px-2 py-0.5 rounded text-slate-400">
+                            Model: {res.model}
+                          </span>
+                        </div>
+                        {!res.valid && (
+                          <span className="bg-rose-950/80 text-rose-400 border border-rose-700 text-xs font-bold px-2.5 py-1 rounded-full">
+                            Format Check Failed
+                          </span>
+                        )}
                       </div>
-                    )}
-                    <p className="text-xs text-slate-400">
-                      <strong>Doubt:</strong> {out.doubt}
-                    </p>
-                    <blockquote className="border-l-2 border-amber-500/60 pl-3 italic text-xs text-slate-300">
-                      &quot;{out.closing}&quot;
-                    </blockquote>
+
+                      {!res.valid && res.errors && (
+                        <div className="bg-rose-950/40 border border-rose-800/60 p-3 rounded-lg text-xs text-rose-300">
+                          <strong>Validation Errors:</strong> {res.errors}
+                        </div>
+                      )}
+
+                      <p className="text-sm text-slate-300">
+                        <strong className="text-slate-100">Position:</strong> {out.position || out.raw || 'N/A'}
+                      </p>
+
+                      {out.argument && (
+                        <div>
+                          <strong className="text-sm text-slate-100">Argument Points:</strong>
+                          <ol className="list-decimal list-inside text-sm text-slate-300 mt-1 space-y-1">
+                            {out.argument.map((pt: string, idx: number) => (
+                              <li key={idx}>{pt}</li>
+                            ))}
+                          </ol>
+                        </div>
+                      )}
+
+                      {out.strongestPointAgainst && (
+                        <div className="bg-slate-900/50 p-3 rounded-lg text-xs space-y-1 text-slate-300">
+                          <div><strong>Strongest Point Against:</strong> {out.strongestPointAgainst.statement}</div>
+                          <div><strong>Answer:</strong> {out.strongestPointAgainst.answer}</div>
+                        </div>
+                      )}
+
+                      {out.doubt && (
+                        <p className="text-xs text-slate-400">
+                          <strong>Doubt:</strong> {out.doubt}
+                        </p>
+                      )}
+
+                      {out.closing && (
+                        <blockquote className="border-l-2 border-amber-500/60 pl-3 italic text-xs text-slate-300">
+                          &quot;{out.closing}&quot;
+                        </blockquote>
+                      )}
+                    </div>
                   </div>
                 );
               })}
@@ -239,7 +325,7 @@ export default function Home() {
         )}
 
         {/* Phase 2: Judges */}
-        {Object.keys(judgeOutputs).length > 0 && (
+        {Object.keys(judgeResults).length > 0 && (
           <section className="space-y-6">
             <h2 className="text-2xl font-bold text-slate-200 border-b border-slate-800 pb-2">
               Phase 2: Independent Judge Rulings
@@ -249,42 +335,73 @@ export default function Home() {
             </p>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {JUDGE_ROLES.map((role) => {
-                const out = judgeOutputs[role];
-                if (!out) return null;
+                const res = judgeResults[role];
+                if (!res) return null;
+                const out = res.output;
                 const isJustified = out.verdict === 'JUSTIFIED';
                 return (
                   <div key={role} className="bg-slate-800/90 border border-slate-700 rounded-xl p-6 shadow-xl flex flex-col justify-between space-y-4">
                     <div className="space-y-4">
-                      <div className="flex items-center justify-between">
-                        <h3 className="text-base font-bold text-slate-200">{ROLE_TITLES[role]}</h3>
-                        <span
-                          className={`px-3 py-1 text-xs font-extrabold rounded-full ${
-                            isJustified ? 'bg-emerald-950 text-emerald-400 border border-emerald-700' : 'bg-rose-950 text-rose-400 border border-rose-700'
-                          }`}
-                        >
-                          {out.verdict}
-                        </span>
+                      <div className="flex flex-col gap-2 border-b border-slate-700/50 pb-3">
+                        <div className="flex items-center justify-between">
+                          <h3 className="text-base font-bold text-slate-200">{ROLE_TITLES[role]}</h3>
+                          {out.verdict && (
+                            <span
+                              className={`px-3 py-1 text-xs font-extrabold rounded-full ${
+                                isJustified ? 'bg-emerald-950 text-emerald-400 border border-emerald-700' : 'bg-rose-950 text-rose-400 border border-rose-700'
+                              }`}
+                            >
+                              {out.verdict}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-mono bg-slate-900/80 border border-slate-700 px-2 py-0.5 rounded text-slate-400">
+                            Model: {res.model}
+                          </span>
+                          {!res.valid && (
+                            <span className="bg-rose-950/80 text-rose-400 border border-rose-700 text-xs font-bold px-2 py-0.5 rounded-full">
+                              Format Check Failed
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <p className="text-xs text-slate-300">
-                        <strong>Main Principle:</strong> {out.mainPrinciple}
-                      </p>
-                      <div>
-                        <strong className="text-xs text-slate-200">Reasons:</strong>
-                        <ul className="list-disc list-inside text-xs text-slate-300 mt-1 space-y-1">
-                          {out.reasons?.map((r: string, idx: number) => (
-                            <li key={idx}>{r}</li>
-                          ))}
-                        </ul>
-                      </div>
+
+                      {!res.valid && res.errors && (
+                        <div className="bg-rose-950/40 border border-rose-800/60 p-3 rounded-lg text-xs text-rose-300">
+                          <strong>Validation Errors:</strong> {res.errors}
+                        </div>
+                      )}
+
+                      {out.mainPrinciple && (
+                        <p className="text-xs text-slate-300">
+                          <strong>Main Principle:</strong> {out.mainPrinciple}
+                        </p>
+                      )}
+
+                      {out.reasons && (
+                        <div>
+                          <strong className="text-xs text-slate-200">Reasons:</strong>
+                          <ul className="list-disc list-inside text-xs text-slate-300 mt-1 space-y-1">
+                            {out.reasons.map((r: string, idx: number) => (
+                              <li key={idx}>{r}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
                       {out.strongestObjection && (
                         <div className="bg-slate-900/60 p-3 rounded-lg text-xs space-y-1 text-slate-300">
                           <div><strong>Strongest Objection:</strong> {out.strongestObjection.statement}</div>
                           <div><strong>Answer:</strong> {out.strongestObjection.answer}</div>
                         </div>
                       )}
-                      <p className="text-xs text-slate-400">
-                        <strong>Doubt:</strong> {out.doubt}
-                      </p>
+
+                      {out.doubt && (
+                        <p className="text-xs text-slate-400">
+                          <strong>Doubt:</strong> {out.doubt}
+                        </p>
+                      )}
                     </div>
                   </div>
                 );
@@ -294,7 +411,7 @@ export default function Home() {
         )}
 
         {/* Your Verdict & Downloads */}
-        {Object.keys(judgeOutputs).length === 3 && (
+        {Object.keys(judgeResults).length === 3 && (
           <section className="bg-slate-800/80 border border-slate-700 rounded-xl p-8 space-y-6 shadow-xl">
             <h2 className="text-2xl font-bold text-amber-400">Your Final Judgment</h2>
             <p className="text-sm text-slate-300">

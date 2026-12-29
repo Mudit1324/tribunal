@@ -20,11 +20,11 @@ export const version1Models: Record<Role, string> = {
 export const version2Models: Record<Role, string> = {
   'jon-snow': 'gemini-3.5-flash-lite',
   'tyrion-lannister': 'gemini-3.1-flash-lite',
-  'daenerys-targaryen': 'gemma-4-26b-a4b-it',
-  'grey-worm': 'gemma-4-31b-it',
-  'judge-a': 'gemini-3.8-flash',
-  'judge-b': 'gemini-3.6-flash',
-  'judge-c': 'gemini-3-flash-preview',
+  'daenerys-targaryen': 'gemini-3.8-flash',
+  'grey-worm': 'gemini-3.5-flash',
+  'judge-a': 'gemini-3.6-flash',
+  'judge-b': 'gemini-helium',
+  'judge-c': 'gemini-4-hydrogen',
 };
 
 export function getModelForRole(version: 'version1' | 'version2', role: Role): string {

@@ -18,19 +18,24 @@ function parseJsonOutput(rawText: string): any {
 }
 
 export async function POST(req: NextRequest) {
+  let role: Role | undefined;
+  let model: string | undefined;
+
   try {
     const body = await req.json();
-    const { version, role, advocateOutputs } = body as {
+    const { version, role: reqRole, advocateOutputs } = body as {
       version: 'version1' | 'version2';
       role: Role;
       advocateOutputs?: Record<string, any>;
     };
 
+    role = reqRole;
+
     if (!version || !role) {
       return NextResponse.json({ error: 'Missing version or role' }, { status: 400 });
     }
 
-    const model = getModelForRole(version, role);
+    model = getModelForRole(version, role);
     const isJudge = role.startsWith('judge-');
 
     let prompt = isJudge
@@ -41,7 +46,22 @@ export async function POST(req: NextRequest) {
     console.log(`[AGENTS LOG] Role: ${role} | Version: ${version} | Model: ${model}`);
     console.log(`[AGENTS LOG] Prompt:\n${prompt.substring(0, 500)}...`);
 
-    let callResult = await callGemini(prompt, model);
+    let callResult: Awaited<ReturnType<typeof callGemini>>;
+    try {
+      callResult = await callGemini(prompt, model);
+    } catch (modelErr: any) {
+      const errorMsg = modelErr?.message || String(modelErr);
+      console.error(`[AGENTS LOG] Model call failed for role '${role}' on model '${model}': ${errorMsg}`);
+      return NextResponse.json(
+        {
+          error: `Model call failed for role '${role}' on model '${model}': ${errorMsg}`,
+          role,
+          model,
+        },
+        { status: 502 }
+      );
+    }
+
     let parsedOutput: any;
     let validationResult: any;
     let valid = false;
@@ -76,12 +96,17 @@ export async function POST(req: NextRequest) {
         valid = validationResult.success;
       } catch (retryErr: any) {
         console.error(`[AGENTS LOG] Retry failed for ${role}:`, retryErr);
+        if (!parsedOutput) {
+          parsedOutput = { raw: retryErr?.message || 'Failed after validation retry' };
+        }
       }
     }
 
     return NextResponse.json({
       output: parsedOutput || { raw: callResult.text },
       valid,
+      errors: valid ? null : validationResult.error || 'Validation failed',
+      role,
       model,
       prompt,
       inputTokens: tokens.inputTokens,
@@ -89,6 +114,13 @@ export async function POST(req: NextRequest) {
     });
   } catch (error: any) {
     console.error('[AGENTS LOG] API Route Error:', error);
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return NextResponse.json(
+      {
+        error: error.message || 'Internal Server Error',
+        role,
+        model,
+      },
+      { status: 500 }
+    );
   }
 }

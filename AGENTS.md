@@ -48,5 +48,6 @@ The Tribunal is a web app. It runs one hearing of case TRB-JS-001 (*Was Jon Snow
 ## Current state
 - Turn 0 (22 Dec): repo, case assets, spec v1 and this file.
 - Turn 1 (22–28 Dec): Next.js skeleton, content/, lib/model.ts (@google/genai), lib/schemas.ts, validator tests.
-- Turn 2 (23 Dec): Full hearing orchestration, `scripts/list-models.ts`, `config/models.ts` (Version 1 & Version 2 maps), `lib/prompts.ts`, API route (`app/api/agent/route.ts`), UI (`app/page.tsx`), protocol & budget downloads, and isolation/model tests.
+- Turn 2 (29 Dec): Full hearing orchestration, `scripts/list-models.ts`, `config/models.ts` (Version 1 & Version 2 maps), `lib/prompts.ts`, API route (`app/api/agent/route.ts`), UI (`app/page.tsx`), protocol & budget downloads, and isolation/model tests.
+- Turn 3 (29 Dec): Robust retries in `lib/model.ts` (503/UNAVAILABLE/500, up to 4 attempts), detailed error/validation reporting in API & UI, model ID tags on UI cards, format check failed badges, updated README.md and audit log.
 - 28 Dec: spec v2. The teacher added a required second version (7 different LLMs), and module 9 requires a protocol and budget per run.

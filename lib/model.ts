@@ -1,6 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 
-const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
 
 export interface ModelCallResult {
   text: string;
@@ -12,7 +12,7 @@ export async function callGemini(
   prompt: string,
   modelName: string,
   systemInstruction?: string,
-  maxRetries = 3,
+  maxRetries = 4,
   baseDelayMs = 1000
 ): Promise<ModelCallResult> {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -52,15 +52,26 @@ export async function callGemini(
     } catch (error: any) {
       attempt++;
       const errorMessage = error?.message || String(error);
-      const isRateLimit =
-        errorMessage.includes('429') ||
-        errorMessage.includes('RESOURCE_EXHAUSTED') ||
-        errorMessage.toLowerCase().includes('rate limit') ||
-        errorMessage.toLowerCase().includes('quota');
+      const errLower = errorMessage.toLowerCase();
 
-      if (isRateLimit && attempt <= maxRetries) {
-        const delay = baseDelayMs * Math.pow(2, attempt - 1) + Math.random() * 500;
-        console.warn(`Rate limit encountered for model ${model} (attempt ${attempt}/${maxRetries}). Retrying in ${Math.round(delay)}ms...`);
+      const isRetryable =
+        errorMessage.includes('429') ||
+        errorMessage.includes('503') ||
+        errorMessage.includes('500') ||
+        errorMessage.includes('RESOURCE_EXHAUSTED') ||
+        errorMessage.includes('UNAVAILABLE') ||
+        errLower.includes('rate limit') ||
+        errLower.includes('quota') ||
+        errLower.includes('high demand') ||
+        errLower.includes('overloaded') ||
+        errLower.includes('temporarily unavailable') ||
+        errLower.includes('service unavailable');
+
+      if (isRetryable && attempt <= maxRetries) {
+        const delay = Math.min(baseDelayMs * Math.pow(2, attempt - 1) + Math.random() * 500, 8000);
+        console.warn(
+          `Retryable error for model ${model} (attempt ${attempt}/${maxRetries}): ${errorMessage}. Retrying in ${Math.round(delay)}ms...`
+        );
         await new Promise((resolve) => setTimeout(resolve, delay));
         continue;
       }
