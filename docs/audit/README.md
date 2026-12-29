@@ -18,3 +18,4 @@ Spec or context changes this turn caused: (what changed and why)
 ## Turns
 - [Turn 00: framing, spec v1 and context file](turn-00.md)
 - [Turn 01: project skeleton](turn-01.md)
+- [Turn 02: full hearing orchestration, version 1/2 models, prompts, API route, UI and tests](turn-02.md)
