@@ -42,3 +42,5 @@
 - Judge C (Arendt): NOT JUSTIFIED
 
 No combined verdict appears. GEMINI_API_KEY is set as a Vercel environment variable and is not in the repo.
+
+**Version 2 on the deployed app (~21:42):** Jon (gemini-3.5-flash-lite) and Tyrion (gemini-3.1-flash-lite) returned 200. Daenerys (gemini-3.8-flash) hit Vercel's 60 s function limit (HTTP 504), the same overload seen locally.
